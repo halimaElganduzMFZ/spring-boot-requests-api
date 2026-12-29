@@ -2,6 +2,11 @@ package com.example.requests;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.example.requests.RequestController.ApplicationResponse;
+import com.example.requests.RequestController.CreateRequest;
+import com.example.requests.RequestController.SyncApplication;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.http.HttpStatus;
@@ -11,8 +16,15 @@ import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.web.bind.annotation.PutMapping;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.RequestHeader;
 @RestController
 public class RequestController {
+    @Value("${APP_WRITE_KEY:}")
+private String writeKey;
     private final Map<Long, RequestResponse> requests = 
     new ConcurrentHashMap<>(Map.of(1L, new RequestResponse(1, "approved")));
 private final AtomicLong nextId = new AtomicLong(1);
@@ -103,6 +115,32 @@ public ResponseEntity<ApplicationResponse> getApplication(
     return ResponseEntity.ok(
             new ApplicationResponse(apiId, odooId, false));
 }
+@PutMapping("/applications/{apiId}")
+public ResponseEntity<ApplicationResponse> updateApplication(
+        @PathVariable("apiId") long apiId,
+        @RequestBody UpdateApplication body ,
+         @RequestHeader(value = "X-Write-Key", required = false) String suppliedKey) {
+  if (writeKey.isBlank() || suppliedKey == null
+        || !MessageDigest.isEqual(
+                writeKey.getBytes(StandardCharsets.UTF_8),
+                suppliedKey.getBytes(StandardCharsets.UTF_8))) {
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+}
+    Long odooId = body.odooId();
+    if (apiId <= 0 || odooId == null || odooId <= 0) {
+        return ResponseEntity.badRequest().build();
+    }
+
+    Long updatedOdooId = applicationService.updateOdooId(apiId, odooId);
+    if (updatedOdooId == null) {
+        return ResponseEntity.notFound().build();
+    }
+
+    return ResponseEntity.ok(
+            new ApplicationResponse(apiId, updatedOdooId, false));
+}
+
+public record UpdateApplication(Long odooId) {}
 public record SyncApplication(Long apiId) {}
 
 public record ApplicationResponse(long apiId, long odooId, boolean created) {}

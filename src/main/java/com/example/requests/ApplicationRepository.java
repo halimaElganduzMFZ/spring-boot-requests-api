@@ -34,4 +34,19 @@ public class ApplicationRepository {
             .optional()
             .orElse(null);
 }
+
+
+public Long updateOdooId(long apiId, long odooId) {
+    return jdbc.sql("""
+            UPDATE application_links
+            SET odoo_id = :odooId
+            WHERE api_id = :apiId
+            RETURNING odoo_id
+            """)
+            .param("apiId", apiId)
+            .param("odooId", odooId)
+            .query(Long.class)
+            .optional()
+            .orElse(null);
+}
 }

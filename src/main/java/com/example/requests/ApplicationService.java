@@ -26,6 +26,8 @@ public class ApplicationService {
    public Long findOdooId(long apiId) {
     return repository.findOdooId(apiId);
 }
-
+public Long updateOdooId(long apiId, long odooId) {
+    return repository.updateOdooId(apiId, odooId);
+}
     public record SyncResult(long apiId, long odooId, boolean created) {}
 }
