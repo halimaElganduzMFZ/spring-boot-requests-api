@@ -49,4 +49,13 @@ public Long updateOdooId(long apiId, long odooId) {
             .optional()
             .orElse(null);
 }
+
+public int deleteByApiId(long apiId) {
+    return jdbc.sql("""
+            DELETE FROM application_links
+            WHERE api_id = :apiId
+            """)
+            .param("apiId", apiId)
+            .update();
+}
 }

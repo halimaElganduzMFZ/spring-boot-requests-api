@@ -16,6 +16,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 class RequestControllerTests {
 
     @Test
@@ -124,5 +126,53 @@ void updatesApplicationWhenWriteKeyIsValid() throws Exception {
             .andExpect(jsonPath("$.created").value(false));
 
     verify(service).updateOdooId(9901L, 5001L);
+}
+
+@Test
+void returns204WhenApplicationIsDeleted() throws Exception {
+    ApplicationService service = mock(ApplicationService.class);
+    when(service.deleteByApiId(9901L)).thenReturn(1);
+
+    var controller = new RequestController(service);
+    ReflectionTestUtils.setField(controller, "writeKey", "test-only-key");
+
+    var mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    mockMvc.perform(delete("/applications/9901")
+                    .header("X-Write-Key", "test-only-key"))
+            .andExpect(status().isNoContent())
+            .andExpect(content().string(""));
+
+    verify(service).deleteByApiId(9901L);
+}
+
+@Test
+void returns404WhenApplicationToDeleteDoesNotExist() throws Exception {
+    ApplicationService service = mock(ApplicationService.class);
+    when(service.deleteByApiId(5003L)).thenReturn(0);
+
+    var controller = new RequestController(service);
+    ReflectionTestUtils.setField(controller, "writeKey", "test-only-key");
+
+    var mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    mockMvc.perform(delete("/applications/5003")
+                    .header("X-Write-Key", "test-only-key"))
+            .andExpect(status().isNotFound());
+
+    verify(service).deleteByApiId(5003L);
+}
+@Test
+void returns403WhenDeleteWriteKeyIsMissing() throws Exception {
+    ApplicationService service = mock(ApplicationService.class);
+    var controller = new RequestController(service);
+    ReflectionTestUtils.setField(controller, "writeKey", "test-only-key");
+
+    var mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    mockMvc.perform(delete("/applications/9901"))
+            .andExpect(status().isForbidden());
+
+    verifyNoInteractions(service);
 }
 }

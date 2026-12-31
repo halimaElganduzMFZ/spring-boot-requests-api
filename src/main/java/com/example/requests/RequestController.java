@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.DeleteMapping;
 @RestController
 public class RequestController {
     @Value("${APP_WRITE_KEY:}")
@@ -120,10 +121,7 @@ public ResponseEntity<ApplicationResponse> updateApplication(
         @PathVariable("apiId") long apiId,
         @RequestBody UpdateApplication body ,
          @RequestHeader(value = "X-Write-Key", required = false) String suppliedKey) {
-  if (writeKey.isBlank() || suppliedKey == null
-        || !MessageDigest.isEqual(
-                writeKey.getBytes(StandardCharsets.UTF_8),
-                suppliedKey.getBytes(StandardCharsets.UTF_8))) {
+if (!hasValidWriteKey(suppliedKey)) {
     return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
 }
     Long odooId = body.odooId();
@@ -139,7 +137,33 @@ public ResponseEntity<ApplicationResponse> updateApplication(
     return ResponseEntity.ok(
             new ApplicationResponse(apiId, updatedOdooId, false));
 }
+private boolean hasValidWriteKey(String suppliedKey) {
+    return !writeKey.isBlank()
+            && suppliedKey != null
+            && MessageDigest.isEqual(
+                    writeKey.getBytes(StandardCharsets.UTF_8),
+                    suppliedKey.getBytes(StandardCharsets.UTF_8));
+}
+@DeleteMapping("/applications/{apiId}")
+public ResponseEntity<Void> deleteApplication(
+        @PathVariable("apiId") long apiId,
+        @RequestHeader(value = "X-Write-Key", required = false) String suppliedKey) {
 
+    if (!hasValidWriteKey(suppliedKey)) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    if (apiId <= 0) {
+        return ResponseEntity.badRequest().build();
+    }
+
+    int deletedRows = applicationService.deleteByApiId(apiId);
+    if (deletedRows == 0) {
+        return ResponseEntity.notFound().build();
+    }
+
+    return ResponseEntity.noContent().build();
+}
 public record UpdateApplication(Long odooId) {}
 public record SyncApplication(Long apiId) {}
 
